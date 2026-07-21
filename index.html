@@ -1,0 +1,1120 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>LEK26 - Liga e Kosovës</title>
+<style>
+  *{margin:0;padding:0;box-sizing:border-box}
+  body{
+    background:#1a1a2e;
+    display:flex;justify-content:center;align-items:center;
+    min-height:100vh;font-family:'Segoe UI',Arial,sans-serif;
+    overflow:hidden;user-select:none
+  }
+  #gameContainer{
+    position:relative;
+    background:#0d0d1a;
+    border-radius:16px;
+    box-shadow:0 0 60px rgba(0,100,255,.3),0 0 120px rgba(0,50,150,.15);
+    padding:12px
+  }
+  canvas{display:block;border-radius:10px;cursor:crosshair}
+  #uiOverlay{
+    position:absolute;top:12px;left:12px;right:12px;bottom:12px;
+    pointer-events:none;border-radius:10px
+  }
+  #scoreboard{
+    position:absolute;top:15px;left:50%;transform:translateX(-50%);
+    display:flex;align-items:center;gap:16px;
+    background:rgba(0,0,0,.75);backdrop-filter:blur(8px);
+    padding:8px 24px;border-radius:12px;
+    border:1px solid rgba(255,255,255,.1);
+    pointer-events:auto
+  }
+  .team-score{text-align:center}
+  .team-name{font-size:13px;font-weight:700;letter-spacing:.5px}
+  .team-name.home{color:#4dabf7}
+  .team-name.away{color:#ff6b6b}
+  .score-num{font-size:32px;font-weight:900;color:#fff;line-height:1}
+  .score-divider{font-size:28px;font-weight:700;color:rgba(255,255,255,.4)}
+  #timer{font-size:16px;font-weight:700;color:#ffd43b;min-width:50px;text-align:center}
+  #halfLabel{font-size:10px;color:rgba(255,255,255,.5);text-transform:uppercase;letter-spacing:1px;text-align:center}
+  .score-row{display:flex;align-items:center;gap:8px;justify-content:center}
+  #controlsInfo{
+    position:absolute;bottom:15px;left:50%;transform:translateX(-50%);
+    background:rgba(0,0,0,.7);backdrop-filter:blur(8px);
+    padding:6px 16px;border-radius:8px;
+    font-size:11px;color:rgba(255,255,255,.5);
+    display:flex;gap:16px;letter-spacing:.3px;
+    border:1px solid rgba(255,255,255,.05);
+    pointer-events:auto
+  }
+  kbd{
+    display:inline-block;padding:1px 6px;border-radius:4px;
+    background:rgba(255,255,255,.1);color:#fff;
+    font-family:inherit;font-size:10px;font-weight:700;margin:0 2px
+  }
+  #eventFeed{
+    position:absolute;top:80px;right:15px;
+    max-width:200px;pointer-events:none
+  }
+  .event-msg{
+    background:rgba(0,0,0,.6);backdrop-filter:blur(4px);
+    padding:4px 10px;border-radius:6px;margin-bottom:4px;
+    font-size:11px;color:#fff;animation:fadeIn .3s
+  }
+  @keyframes fadeIn{from{opacity:0;transform:translateY(-8px)}to{opacity:1;transform:translateY(0)}}
+
+  #mainMenu{
+    position:absolute;top:0;left:0;right:0;bottom:0;
+    display:flex;flex-direction:column;justify-content:center;align-items:center;
+    background:rgba(0,0,0,.85);backdrop-filter:blur(12px);
+    border-radius:10px;z-index:10;pointer-events:auto
+  }
+  #mainMenu h1{
+    font-size:48px;font-weight:900;
+    background:linear-gradient(135deg,#4dabf7,#ffd43b,#4dabf7);
+    -webkit-background-clip:text;-webkit-text-fill-color:transparent;
+    margin-bottom:4px;text-shadow:0 0 40px rgba(77,171,247,.3)
+  }
+  #mainMenu .subtitle{
+    color:rgba(255,255,255,.5);font-size:14px;margin-bottom:30px;letter-spacing:3px;text-transform:uppercase
+  }
+  #mainMenu .matchup{
+    color:rgba(255,255,255,.7);font-size:18px;margin-bottom:24px
+  }
+  #mainMenu .matchup span.home{color:#4dabf7;font-weight:700}
+  #mainMenu .matchup span.away{color:#ff6b6b;font-weight:700}
+  #mainMenu .matchup span.vs{color:rgba(255,255,255,.3);margin:0 10px}
+  .btn-play{
+    pointer-events:auto;background:linear-gradient(135deg,#4dabf7,#339af0);
+    border:none;color:#fff;font-size:20px;font-weight:700;
+    padding:14px 60px;border-radius:12px;cursor:pointer;
+    transition:all .3s;letter-spacing:2px;
+    box-shadow:0 4px 20px rgba(77,171,247,.4)
+  }
+  .btn-play:hover{transform:translateY(-2px);box-shadow:0 8px 30px rgba(77,171,247,.6)}
+  .btn-play:active{transform:translateY(0)}
+  #mainMenu .league-badge{font-size:14px;color:rgba(255,255,255,.4);margin-top:20px}
+
+  #resultScreen{
+    position:absolute;top:0;left:0;right:0;bottom:0;
+    display:none;flex-direction:column;justify-content:center;align-items:center;
+    background:rgba(0,0,0,.88);backdrop-filter:blur(12px);
+    border-radius:10px;z-index:10;pointer-events:auto
+  }
+  #resultScreen.show{display:flex}
+  #resultScreen h2{font-size:40px;font-weight:900;color:#fff;margin-bottom:4px}
+  #resultScreen .final-score{font-size:64px;font-weight:900;margin:10px 0}
+  #resultScreen .final-score .h{color:#4dabf7}#resultScreen .final-score .a{color:#ff6b6b}
+  #resultScreen .final-score .d{color:rgba(255,255,255,.4)}
+  #resultScreen .match-detail{color:rgba(255,255,255,.5);font-size:14px;margin-bottom:20px}
+  #resultScreen .goals-list{color:rgba(255,255,255,.6);font-size:13px;margin-bottom:24px;text-align:center;line-height:1.8}
+  .btn-replay{
+    pointer-events:auto;background:linear-gradient(135deg,#ffd43b,#fab005);
+    border:none;color:#1a1a2e;font-size:18px;font-weight:700;
+    padding:12px 48px;border-radius:12px;cursor:pointer;
+    transition:all .3s;letter-spacing:1px;
+    box-shadow:0 4px 20px rgba(255,212,59,.3)
+  }
+  .btn-replay:hover{transform:translateY(-2px);box-shadow:0 8px 30px rgba(255,212,59,.5)}
+
+  #pauseOverlay{
+    position:absolute;top:0;left:0;right:0;bottom:0;
+    display:none;justify-content:center;align-items:center;
+    background:rgba(0,0,0,.6);backdrop-filter:blur(6px);
+    border-radius:10px;z-index:8;pointer-events:auto
+  }
+  #pauseOverlay.show{display:flex}
+  #pauseOverlay .pause-box{
+    background:rgba(0,0,0,.8);padding:30px 50px;border-radius:16px;text-align:center
+  }
+  #pauseOverlay h3{color:#fff;font-size:28px;margin-bottom:20px}
+  .btn-resume{background:#4dabf7;border:none;color:#fff;font-size:16px;font-weight:700;padding:10px 36px;border-radius:8px;cursor:pointer}
+  .btn-resume:hover{background:#339af0}
+
+  /* Scoreboard glow when goal */
+  @keyframes goalFlash{0%,100%{background:rgba(0,0,0,.75)}50%{background:rgba(255,212,59,.3)}}
+  #scoreboard.goal{animation:goalFlash .6s ease 3}
+</style>
+</head>
+<body>
+<div id="gameContainer">
+  <canvas id="gameCanvas" width="1000" height="700"></canvas>
+
+  <div id="uiOverlay">
+    <div id="scoreboard">
+      <div class="team-score">
+        <div class="team-name home" id="homeName">FC Prishtina</div>
+        <div class="score-num" id="homeScore">0</div>
+      </div>
+      <div style="text-align:center">
+        <div class="score-divider">:</div>
+        <div id="halfLabel">1st Half</div>
+      </div>
+      <div class="team-score">
+        <div class="team-name away" id="awayName">KF Drita</div>
+        <div class="score-num" id="awayScore">0</div>
+      </div>
+      <div style="text-align:center;border-left:1px solid rgba(255,255,255,.1);padding-left:12px">
+        <div id="timer">00:00</div>
+      </div>
+    </div>
+
+    <div id="eventFeed"></div>
+
+    <div id="controlsInfo">
+      <span><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> Move</span>
+      <span><kbd>Shift</kbd> Sprint</span>
+      <span><kbd>Space</kbd> Shoot</span>
+      <span><kbd>Ctrl</kbd> Pass</span>
+      <span><kbd>Q</kbd> Switch</span>
+      <span><kbd>Esc</kbd> Pause</span>
+    </div>
+
+    <div id="mainMenu">
+      <h1>⚽ LEK26</h1>
+      <div class="subtitle">Liga e Kosovës</div>
+      <div class="matchup">
+        <span class="home">FC Prishtina</span>
+        <span class="vs">vs</span>
+        <span class="away">KF Drita</span>
+      </div>
+      <button class="btn-play" onclick="startGame()">▶ PLAY</button>
+      <div class="league-badge">IPKO Superliga e Kosovës</div>
+    </div>
+
+    <div id="resultScreen">
+      <h2 id="resultTitle">Full Time</h2>
+      <div class="final-score">
+        <span class="h" id="finalHome">0</span>
+        <span class="d"> - </span>
+        <span class="a" id="finalAway">0</span>
+      </div>
+      <div class="match-detail" id="resultDetail">Fadil Vokrri Stadium</div>
+      <div class="goals-list" id="goalScorers"></div>
+      <button class="btn-replay" onclick="restartGame()">↻ PLAY AGAIN</button>
+    </div>
+
+    <div id="pauseOverlay">
+      <div class="pause-box">
+        <h3>⏸ PAUSED</h3>
+        <button class="btn-resume" onclick="resumeGame()">▶ RESUME</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+// ═══════════════════════════════════════════════════════════════
+// LEK26 — HTML FOOTBALL GAME
+// Ported from Unity C# to Vanilla JavaScript
+// ═══════════════════════════════════════════════════════════════
+
+const canvas = document.getElementById('gameCanvas');
+const ctx = canvas.getContext('2d');
+const W = 1000, H = 700;
+
+// ─── PITCH DIMENSIONS ───
+const PITCH = {
+  left: 60, right: 940, top: 50, bottom: 650,
+  width: 880, height: 600,
+  centerX: 500, centerY: 350,
+  centerCircleR: 60,
+  penAreaW: 180, penAreaH: 300,
+  goalAreaW: 80, goalAreaH: 140,
+  goalWidth: 100, goalDepth: 16,
+  goalTop: 50, goalBottom: 650
+};
+
+// ─── KOSOVO SUPER LEAGUE CLUBS ───
+const CLUBS = [
+  {name:'FC Prishtina', short:'PRI', color:'#2563eb', color2:'#ffffff', rating:73, stadium:'Fadil Vokrri Stadium'},
+  {name:'KF Drita', short:'DRI', color:'#1e40af', color2:'#ffffff', rating:72, stadium:'Gjilan City Stadium'},
+  {name:'KF Ballkani', short:'BAL', color:'#f97316', color2:'#000000', rating:74, stadium:'Suva Reka Stadium'},
+  {name:'KF Gjilani', short:'GJI', color:'#dc2626', color2:'#ffffff', rating:69, stadium:'Gjilan City Stadium'},
+  {name:'KF Malisheva', short:'MAL', color:'#16a34a', color2:'#ffffff', rating:67, stadium:'Malisheva Stadium'},
+  {name:'KF Dukagjini', short:'DUK', color:'#2563eb', color2:'#eab308', rating:67, stadium:'Klinë Stadium'},
+  {name:'KF Llapi', short:'LLA', color:'#ffffff', color2:'#2563eb', rating:69, stadium:'Zahir Pajaziti Stadium'},
+  {name:'KF Ferizaj', short:'FER', color:'#ffffff', color2:'#16a34a', rating:64, stadium:'Ferizaj Stadium'},
+  {name:"KF Trepça'89", short:'T89', color:'#16a34a', color2:'#000000', rating:66, stadium:'Adem Jashari Stadium'},
+  {name:'KF Prishtina e Re', short:'PRE', color:'#000000', color2:'#ffffff', rating:60, stadium:'Prishtina e Re Stadium'}
+];
+
+// ─── GAME STATE ───
+const STATE = {
+  BOOT:0, MAIN_MENU:1, MATCH_IN_PROGRESS:2, HALF_TIME:3,
+  SECOND_HALF:4, FULL_TIME:5, PAUSED:6
+};
+
+const MATCH_STATE = {
+  PRE_MATCH:0, KICK_OFF:1, FIRST_HALF:2, HALF_TIME:3,
+  SECOND_HALF:4, FULL_TIME:5
+};
+
+// ─── INPUT ───
+const keys = {};
+document.addEventListener('keydown', e => {
+  keys[e.key] = true;
+  if (e.key === 'Escape' && game.state === STATE.MATCH_IN_PROGRESS) pauseGame();
+});
+document.addEventListener('keyup', e => { keys[e.key] = false; });
+
+// ─── VECTOR HELPERS ───
+function dist(a,b){return Math.hypot(a.x-b.x,a.y-b.y)}
+function normalize(x,y){
+  const len=Math.hypot(x,y);
+  return len>0?{x:x/len,y:y/len}:{x:0,y:0};
+}
+function clamp(v,min,max){return Math.max(min,Math.min(max,v))}
+function lerp(a,b,t){return a+(b-a)*t}
+function rand(min,max){return Math.random()*(max-min)+min}
+function randInt(min,max){return Math.floor(rand(min,max+1))}
+
+// ─── SHOOTOUT/SIMULATION STATS ───
+function randomPlayerName(){
+  const first=['Artan','Besar','Driton','Endrit','Fisnik','Gazmend','Ilir','Kushtrim','Liridon','Mentor','Naim','Petrit','Qëndrim','Rinor','Shkëlzen','Tahir','Valon','Ylli','Zgjim','Agon','Burim','Çlirim','Donat','Ermal','Faton','Gent','Haki','Ismet','Jetmir','Kastriot','Luan','Mërgim','Nderim','Osman','Rrahman','Sami','Urim','Visar','Xhevdet','Ymer'];
+  const last=['Bytyqi','Caka','Dërmaku','Emini','Fazliu','Gashi','Hoxha','Ismajli','Jashari','Krasniqi','Limani','Mehmeti','Nika','Pllana','Rexhepi','Shabani','Thaqi','Ujkani','Vula','Zhegra'];
+  return first[randInt(0,first.length-1)]+' '+last[randInt(0,last.length-1)];
+}
+
+// ─── BALL ───
+class Ball {
+  constructor(){
+    this.x = PITCH.centerX;
+    this.y = PITCH.centerY;
+    this.vx = 0;
+    this.vy = 0;
+    this.radius = 6;
+    this.friction = 0.985;
+    this.maxSpeed = 50;
+    this.inPlay = false;
+  }
+  reset(cx,cy){
+    this.x=cx??PITCH.centerX; this.y=cy??PITCH.centerY;
+    this.vx=0; this.vy=0; this.inPlay=false;
+  }
+  kick(dx,dy,power=0.7){
+    if(!this.inPlay)return;
+    const n=normalize(dx,dy);
+    const spd=lerp(8,35,clamp(power,0,1));
+    this.vx=n.x*spd; this.vy=n.y*spd;
+  }
+  update(dt){
+    if(!this.inPlay)return;
+    this.x+=this.vx*dt;
+    this.y+=this.vy*dt;
+    this.vx*=this.friction;
+    this.vy*=this.friction;
+    const spd=Math.hypot(this.vx,this.vy);
+    if(spd<0.3){this.vx=0;this.vy=0;}
+    if(spd>this.maxSpeed){
+      this.vx=(this.vx/spd)*this.maxSpeed;
+      this.vy=(this.vy/spd)*this.maxSpeed;
+    }
+    // Bounce off pitch boundaries
+    const pad=this.radius+5;
+    if(this.x<PITCH.left+pad){this.x=PITCH.left+pad;this.vx*=-0.5}
+    if(this.x>PITCH.right-pad){this.x=PITCH.right-pad;this.vx*=-0.5}
+    if(this.y<PITCH.top+pad){this.y=PITCH.top+pad;this.vy*=-0.5}
+    if(this.y>PITCH.bottom-pad){this.y=PITCH.bottom-pad;this.vy*=-0.5}
+  }
+  draw(){
+    ctx.save();
+    // Glow
+    const grd=ctx.createRadialGradient(this.x,this.y,0,this.x,this.y,12);
+    grd.addColorStop(0,'rgba(255,255,255,.4)');
+    grd.addColorStop(1,'rgba(255,255,255,0)');
+    ctx.fillStyle=grd;
+    ctx.beginPath();ctx.arc(this.x,this.y,12,0,Math.PI*2);ctx.fill();
+    // Ball
+    ctx.fillStyle='#fff';
+    ctx.beginPath();ctx.arc(this.x,this.y,this.radius,0,Math.PI*2);ctx.fill();
+    ctx.strokeStyle='rgba(0,0,0,.3)';
+    ctx.lineWidth=1;
+    ctx.stroke();
+    // Pentagons (detail)
+    ctx.fillStyle='rgba(0,0,0,.15)';
+    for(let i=0;i<5;i++){
+      const a=i*Math.PI*2/5-Math.PI/2;
+      ctx.beginPath();
+      ctx.arc(this.x+Math.cos(a)*3,this.y+Math.sin(a)*3,1.8,0,Math.PI*2);
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+}
+
+// ─── PLAYER ───
+class Player {
+  constructor(x,y,team,index,isGK=false){
+    this.x=x;this.y=y;
+    this.vx=0;this.vy=0;
+    this.team=team; // 'home' or 'away'
+    this.index=index; // position in formation
+    this.isGK=isGK;
+    this.radius=isGK?12:9;
+    this.hasBall=false;
+    this.sprint=false;
+    this.moveTarget=null;
+    this.angle=team==='home'?-Math.PI/2:Math.PI/2;
+
+    // Stats based on team rating
+    const baseRating=team==='home'?CLUBS[0].rating:CLUBS[1].rating;
+    const variance=randInt(-5,5);
+    this.speed=isGK?3.5:4.5+((baseRating+variance)-60)/20;
+    this.sprintSpeed=this.speed*1.5;
+    this.accel=8;
+    this.decel=10;
+    this.power=0.5+((baseRating+variance)-60)/80;
+    this.passAcc=0.6+((baseRating+variance)-60)/100;
+    this.defense=0.4+((baseRating+variance)-60)/100;
+    this.stamina=100;
+    this.staminaMax=100;
+
+    this.name=randomPlayerName();
+    this.number=randInt(1,99);
+  }
+  get currentSpeed(){
+    return this.sprint?this.sprintSpeed:this.speed;
+  }
+  moveDir(dx,dy,dt){
+    if(dx===0&&dy===0){
+      const spd=Math.hypot(this.vx,this.vy);
+      if(spd>0){
+        const decel=this.decel*dt;
+        if(spd<decel){this.vx=0;this.vy=0}
+        else{this.vx-=(this.vx/spd)*decel;this.vy-=(this.vy/spd)*decel}
+      }
+      return;
+    }
+    const n=normalize(dx,dy);
+    this.angle=Math.atan2(n.y,n.x);
+    const spd=this.currentSpeed;
+    const targetVx=n.x*spd;
+    const targetVy=n.y*spd;
+    const acc=this.accel*dt;
+    this.vx+=(targetVx-this.vx)*clamp(acc,0,1);
+    this.vy+=(targetVy-this.vy)*clamp(acc,0,1);
+  }
+  moveToward(tx,ty,dt){
+    const dx=tx-this.x,dy=ty-this.y;
+    const d=Math.hypot(dx,dy);
+    if(d<2)return;
+    this.moveDir(dx/d,dy/d,dt);
+  }
+  update(dt){
+    this.x+=this.vx*dt;
+    this.y+=this.vy*dt;
+    // Pitch bounds
+    const pad=this.radius+4;
+    this.x=clamp(this.x,PITCH.left+pad,PITCH.right-pad);
+    this.y=clamp(this.y,PITCH.top+pad,PITCH.bottom-pad);
+
+    // Stamina
+    if(this.sprint)this.stamina=Math.max(0,this.stamina-8*dt);
+    else this.stamina=Math.min(this.staminaMax,this.stamina+4*dt);
+  }
+  draw(){
+    const isSelected=controlledPlayer===this;
+    ctx.save();
+
+    // Shadow
+    ctx.fillStyle='rgba(0,0,0,.2)';
+    ctx.beginPath();ctx.ellipse(this.x+1,this.y+3,this.radius,this.radius*0.5,0,0,Math.PI*2);ctx.fill();
+
+    // Body
+    const col=this.team==='home'?'#2563eb':'#dc2626';
+    const colLight=this.team==='home'?'#60a5fa':'#ff6b6b';
+    const colDark=this.team==='home'?'#1e40af':'#991b1b';
+
+    // Glow if selected
+    if(isSelected){
+      ctx.shadowColor='rgba(255,212,59,.6)';
+      ctx.shadowBlur=16;
+    }
+
+    // Jersey
+    const r=this.radius;
+    ctx.fillStyle=col;
+    ctx.beginPath();ctx.arc(this.x,this.y,r,0,Math.PI*2);ctx.fill();
+    ctx.strokeStyle=colDark;
+    ctx.lineWidth=1.5;
+    ctx.stroke();
+
+    // Direction indicator
+    ctx.shadowBlur=0;
+    ctx.fillStyle=colLight;
+    const dx=Math.cos(this.angle)*r*0.7;
+    const dy=Math.sin(this.angle)*r*0.7;
+    ctx.beginPath();
+    ctx.arc(this.x+dx,this.y+dy,r*0.35,0,Math.PI*2);
+    ctx.fill();
+
+    // Number
+    ctx.fillStyle='rgba(255,255,255,.9)';
+    ctx.font=`${this.isGK?7:6}px Arial`;
+    ctx.textAlign='center';ctx.textBaseline='middle';
+    ctx.fillText(this.number.toString(),this.x,this.y+(this.isGK?0:1));
+
+    // GK star
+    if(this.isGK){
+      ctx.fillStyle='#ffd43b';
+      ctx.font='7px Arial';
+      ctx.fillText('★',this.x+11,this.y-8);
+    }
+
+    // Ball above head
+    if(this.hasBall){
+      ctx.shadowBlur=0;
+      const grd=ctx.createRadialGradient(this.x,this.y-r-8,0,this.x,this.y-r-8,5);
+      grd.addColorStop(0,'rgba(255,255,255,.9)');
+      grd.addColorStop(1,'rgba(200,200,200,0)');
+      ctx.fillStyle=grd;
+      ctx.beginPath();ctx.arc(this.x,this.y-r-6,4,0,Math.PI*2);ctx.fill();
+      ctx.fillStyle='#fff';
+      ctx.beginPath();ctx.arc(this.x,this.y-r-6,2.5,0,Math.PI*2);ctx.fill();
+    }
+
+    // Stamina bar
+    if(isSelected||this.hasBall){
+      ctx.shadowBlur=0;
+      const bw=14;
+      const p=this.stamina/this.staminaMax;
+      ctx.fillStyle='rgba(0,0,0,.5)';
+      ctx.fillRect(this.x-bw/2,this.y-this.radius-10,bw,3);
+      ctx.fillStyle=p>0.5?'#51cf66':p>0.25?'#ffd43b':'#ff6b6b';
+      ctx.fillRect(this.x-bw/2,this.y-this.radius-10,bw*p,3);
+    }
+
+    ctx.restore();
+  }
+}
+
+// ─── TEAM FORMATION ───
+function getFormationPositions(team){
+  // 1-2-2 formation (GK + 2 defenders + 2 forwards)
+  const cx=team==='home'?PITCH.centerX-50:PITCH.centerX+50;
+  const cy=team==='home'?PITCH.centerY-40:PITCH.centerY+40;
+  const dir=team==='home'?-1:1;
+  return [
+    {x:PITCH.centerX,y:team==='home'?PITCH.goalTop+25:PITCH.goalBottom-25,gk:true}, // GK
+    {x:cx-50,y:cy+40*dir}, // LB/CB
+    {x:cx+50,y:cy+40*dir}, // RB/CB
+    {x:cx-40,y:cy+140*dir}, // LW/CM
+    {x:cx+40,y:cy+140*dir}  // RW/CM
+  ];
+}
+
+// ─── MATCH ───
+const ball=new Ball();
+let homePlayers=[],awayPlayers=[];
+let controlledPlayer=null;
+let homeScore=0,awayScore=0;
+let matchMinute=0,matchTime=0;
+let halfNumber=1;
+const HALF_DURATION=180; // 3 min real-time per half
+let isPaused=false;
+const goalScorers=[];
+
+let game={
+  state:STATE.MAIN_MENU,
+  matchState:MATCH_STATE.PRE_MATCH,
+  kbCooldown:0
+};
+
+// ─── CREATE TEAMS ───
+function createTeams(){
+  homePlayers=[];
+  awayPlayers=[];
+  const homePos=getFormationPositions('home');
+  const awayPos=getFormationPositions('away');
+  for(let i=0;i<5;i++){
+    const hp=new Player(homePos[i].x,homePos[i].y,'home',i,homePos[i].gk);
+    hp.number=randInt(1,30);
+    homePlayers.push(hp);
+    const ap=new Player(awayPos[i].x,awayPos[i].y,'away',i,awayPos[i].gk);
+    ap.number=randInt(1,30);
+    awayPlayers.push(ap);
+  }
+  controlledPlayer=homePlayers[0];
+}
+
+function resetPositions(){
+  const homePos=getFormationPositions('home');
+  const awayPos=getFormationPositions('away');
+  homePlayers.forEach((p,i)=>{
+    const pos=homePos[Math.min(i,homePos.length-1)];
+    p.x=pos.x;p.y=pos.y;
+    p.vx=0;p.vy=0;p.hasBall=false;
+  });
+  awayPlayers.forEach((p,i)=>{
+    const pos=awayPos[Math.min(i,awayPos.length-1)];
+    p.x=pos.x;p.y=pos.y;
+    p.vx=0;p.vy=0;p.hasBall=false;
+  });
+  ball.reset(PITCH.centerX,PITCH.centerY);
+}
+
+// ─── AI ───
+function updateAI(players,team,dt){
+  const opponentTeam=team==='home'?awayPlayers:homePlayers;
+  const ourGoal=team==='home'?PITCH.goalTop:PITCH.goalBottom;
+  const theirGoal=team==='home'?PITCH.goalBottom:PITCH.goalTop;
+
+  // Find ball carrier
+  const ballCarrier=players.find(p=>p.hasBall);
+  // Find nearest opponent to ball
+  let nearestOpp=null,minDist=Infinity;
+  opponentTeam.forEach(p=>{
+    const d=dist(p,ball);
+    if(d<minDist){minDist=d;nearestOpp=p;}
+  });
+
+  players.forEach((p,i)=>{
+    if(p.isGK){
+      // GK: stay near goal, move toward ball if close
+      const goalX=PITCH.centerX;
+      const goalY=team==='home'?PITCH.goalTop+30:PITCH.goalBottom-30;
+      const dFromGoal=dist(p,{x:goalX,y:goalY});
+      const dFromBall=dist(p,ball);
+
+      if(dFromBall<120&&ball.inPlay){
+        // Move toward ball
+        p.moveToward(ball.x,ball.y,dt);
+      }else{
+        p.moveToward(goalX,goalY,dt);
+      }
+      // Sprint if ball close
+      p.sprint=dFromBall<80;
+
+      // If ball super close, claim it
+      if(dFromBall<15&&ball.inPlay&&ballCarrier===undefined){
+        p.hasBall=true;
+        ball.inPlay=false;
+      }
+      return;
+    }
+
+    if(team==='home'&&p===controlledPlayer){
+      if(!p.hasBall&&dist(p,ball)<12&&ball.inPlay){
+        // Auto-pickup by controlled player
+        const nearestEnemy=opponentTeam.reduce((a,b)=>dist(a,ball)<dist(b,ball)?a:b);
+        if(dist(nearestEnemy,ball)>15){
+          p.hasBall=true;
+          ball.inPlay=false;
+          p.vx=ball.vx*0.6;
+          p.vy=ball.vy*0.6;
+        }
+      }
+      return;
+    }
+
+    // Team AI
+    if(p.hasBall||ballCarrier===p){
+      p.hasBall=true;
+      // Look for pass or dribble toward goal
+      const dToGoal=Math.abs(p.y-theirGoal);
+      if(dToGoal<100&&Math.random()<0.02){
+        // Shoot
+        p.angle=Math.atan2(theirGoal-p.y,PITCH.centerX-p.x);
+        const dx=PITCH.centerX-p.x;
+        const dy=theirGoal-p.y;
+        const n=normalize(dx,dy);
+        ball.kick(n.x*1.2+rand(-0.1,0.1),n.y*1.2+rand(-0.1,0.1),p.power);
+        ball.inPlay=true;
+        p.hasBall=false;
+        addEvent(`${p.name} shoots!`);
+      }else if(dist(p,nearestOpp)<20&&Math.random()<0.03){
+        // Pass to teammate
+        const teammates=players.filter(t=>t!==p&&!t.isGK);
+        if(teammates.length>0){
+          const target=teammates[randInt(0,teammates.length-1)];
+          const dx=target.x-p.x,dy=target.y-p.y;
+          const n=normalize(dx,dy);
+          ball.kick(n.x,n.y,0.5+p.passAcc*0.3);
+          ball.inPlay=true;
+          p.hasBall=false;
+          addEvent(`${p.name} passes`);
+        }
+      }else{
+        // Dribble toward goal
+        p.moveToward(PITCH.centerX+rand(-30,30),theirGoal,dt);
+        p.sprint=dist(p,nearestOpp)<25;
+      }
+      // If ball close, pick up
+      if(dist(p,ball)<12&&ball.inPlay){
+        p.hasBall=true;
+        ball.inPlay=false;
+      }
+    }else{
+      // Defensive positioning
+      const dToBall=dist(p,ball);
+      const dToGoal=Math.abs(p.y-ourGoal);
+
+      if(dToBall<100){
+        // Chase ball
+        p.moveToward(ball.x,ball.y,dt);
+        p.sprint=dist(p,nearestOpp||ball)<30;
+      }else{
+        // Hold position relative to formation
+        const homePos=getFormationPositions(team);
+        const pos=homePos[Math.min(i,homePos.length-1)];
+        // Shift with ball position
+        const targetX=pos.x+(ball.x-PITCH.centerX)*0.3;
+        const targetY=pos.y;
+        p.moveToward(clamp(targetX,PITCH.left+30,PITCH.right-30),targetY,dt);
+        p.sprint=false;
+      }
+
+      // Intercept nearest ball if close and no one has it
+      if(dToBall<12&&ball.inPlay&&!p.hasBall){
+        const someoneCloser=players.some(t=>t!==p&&t!==controlledPlayer&&dist(t,ball)<dToBall-3);
+        if(!someoneCloser||Math.random()<0.3){
+          p.hasBall=true;
+          ball.inPlay=false;
+        }
+      }
+    }
+  });
+}
+
+// ─── INPUT HANDLING ───
+function handleInput(dt){
+  if(game.state!==STATE.MATCH_IN_PROGRESS)return;
+  if(!controlledPlayer)return;
+
+  let mx=0,my=0;
+  if(keys['w']||keys['W']||keys['ArrowUp'])my=-1;
+  if(keys['s']||keys['S']||keys['ArrowDown'])my=1;
+  if(keys['a']||keys['A']||keys['ArrowLeft'])mx=-1;
+  if(keys['d']||keys['D']||keys['ArrowRight'])mx=1;
+
+  controlledPlayer.sprint=!!(keys['Shift']&&controlledPlayer.stamina>5);
+
+  if(mx!==0||my!==0){
+    controlledPlayer.moveDir(mx,my,dt);
+    controlledPlayer.angle=Math.atan2(my,-mx);
+  }else{
+    // Decelerate
+    const spd=Math.hypot(controlledPlayer.vx,controlledPlayer.vy);
+    if(spd>0){
+      const decel=controlledPlayer.decel*dt;
+      if(spd<decel){controlledPlayer.vx=0;controlledPlayer.vy=0}
+      else{
+        controlledPlayer.vx-=(controlledPlayer.vx/spd)*decel;
+        controlledPlayer.vy-=(controlledPlayer.vy/spd)*decel;
+      }
+    }
+  }
+
+  // Shoot - Space
+  if(keys[' ']&&controlledPlayer.hasBall&&game.kbCooldown<=0){
+    const dir=normalize(controlledPlayer.vx,controlledPlayer.vy);
+    const dx=dir.x||0,dy=dir.y||-1;
+    // Shoot toward goal (top of screen for home team)
+    const targetDir=controlledPlayer.team==='home'?
+      normalize(500-controlledPlayer.x,40-controlledPlayer.y):
+      normalize(500-controlledPlayer.x,660-controlledPlayer.y);
+    ball.kick(targetDir.x*1.3+rand(-0.15,0.15),targetDir.y*1.3+rand(-0.15,0.15),controlledPlayer.power);
+    ball.inPlay=true;controlledPlayer.hasBall=false;
+    addEvent(`${controlledPlayer.name} shoots!`);
+    game.kbCooldown=0.4;
+  }
+
+  // Pass - Ctrl
+  if((keys['Control']||keys['Meta'])&&controlledPlayer.hasBall&&game.kbCooldown<=0){
+    // Find nearest teammate forward
+    const team=controlledPlayer.team==='home'?homePlayers:awayPlayers;
+    const dir=controlledPlayer.team==='home'?-1:1;
+    const targets=team.filter(p=>p!==controlledPlayer&&!p.isGK);
+    // Pick teammate ahead
+    let best=null,bestScore=-Infinity;
+    targets.forEach(p=>{
+      const forwardness=(p.y-controlledPlayer.y)*dir;
+      const d=dist(p,controlledPlayer);
+      const score=forwardness-d*0.5;
+      if(score>bestScore&&d<300){bestScore=score;best=p;}
+    });
+    if(best){
+      const dx=best.x-controlledPlayer.x,dy=best.y-controlledPlayer.y;
+      const n=normalize(dx,dy);
+      ball.kick(n.x,n.y,0.6);
+      ball.inPlay=true;controlledPlayer.hasBall=false;
+      addEvent(`${controlledPlayer.name} passes`);
+    }
+    game.kbCooldown=0.3;
+  }
+
+  // Switch player - Q
+  if(keys['q']||keys['Q']){
+    if(game.kbCooldown<=0){
+      const team=controlledPlayer.team==='home'?homePlayers:awayPlayers;
+      const ballCarrier=team.find(p=>p.hasBall&&p!==controlledPlayer);
+      if(ballCarrier){
+        controlledPlayer=ballCarrier;
+      }else{
+        // Switch to nearest teammate to ball
+        let nearest=null,minD=Infinity;
+        team.forEach(p=>{
+          if(p!==controlledPlayer&&!p.isGK){
+            const d=dist(p,ball);
+            if(d<minD){minD=d;nearest=p;}
+          }
+        });
+        if(nearest)controlledPlayer=nearest;
+      }
+      game.kbCooldown=0.25;
+    }
+  }
+
+  if(game.kbCooldown>0)game.kbCooldown-=dt;
+}
+
+// ─── GOAL DETECTION ───
+function checkGoals(){
+  if(!ball.inPlay)return;
+  const b=ball;
+  // Home goal (top)
+  if(b.y<PITCH.goalTop+8&&Math.abs(b.x-PITCH.centerX)<PITCH.goalWidth/2){
+    // AWAY SCORES (ball went into home goal at top)
+    awayScore++;
+    ball.inPlay=false;
+    ball.reset(PITCH.centerX,PITCH.centerY);
+    const scorer=awayPlayers.find(p=>p.hasBall)||awayPlayers[randInt(1,4)];
+    const name=scorer?scorer.name:randomPlayerName();
+    goalScorers.push({name,team:'away',minute:matchMinute,teamName:'KF Drita'});
+    addEvent(`⚽ GOAL! ${name} (${matchMinute}')`);
+    flashGoal();
+    setTimeout(()=>{kickoff();},2500);
+    return;
+  }
+  // Away goal (bottom)
+  if(b.y>PITCH.goalBottom-8&&Math.abs(b.x-PITCH.centerX)<PITCH.goalWidth/2){
+    // HOME SCORES
+    homeScore++;
+    ball.inPlay=false;
+    ball.reset(PITCH.centerX,PITCH.centerY);
+    const scorer=homePlayers.find(p=>p.hasBall)||homePlayers[randInt(1,4)];
+    const name=scorer?scorer.name:randomPlayerName();
+    goalScorers.push({name,team:'home',minute:matchMinute,teamName:'FC Prishtina'});
+    addEvent(`⚽ GOAL! ${name} (${matchMinute}')`);
+    flashGoal();
+    setTimeout(()=>{kickoff();},2500);
+  }
+}
+
+function flashGoal(){
+  const sb=document.getElementById('scoreboard');
+  sb.classList.add('goal');
+  setTimeout(()=>sb.classList.remove('goal'),2000);
+}
+
+function kickoff(){
+  resetPositions();
+  ball.reset(PITCH.centerX,PITCH.centerY);
+  setTimeout(()=>{ball.inPlay=true;},500);
+}
+
+// ─── MATCH TIMING ───
+function updateMatch(dt){
+  if(game.state!==STATE.MATCH_IN_PROGRESS)return;
+
+  matchTime+=dt;
+  const newMinute=Math.floor(matchTime/60)+1;
+  if(newMinute!==matchMinute){
+    matchMinute=newMinute;
+  }
+
+  const halfDuration=HALF_DURATION;
+  if(halfNumber===1&&matchTime>=halfDuration){
+    // Half time
+    halfNumber=2;
+    matchTime=0;
+    matchMinute=0;
+    addEvent('🔔 Half Time!');
+    resetPositions();
+    setTimeout(()=>{
+      addEvent('⚽ Second Half!');
+      kickoff();
+    },3000);
+  }else if(halfNumber===2&&matchTime>=halfDuration){
+    // Full time
+    game.state=STATE.FULL_TIME;
+    ball.inPlay=false;
+    showResult();
+  }
+}
+
+// ─── UI ───
+function addEvent(msg){
+  const feed=document.getElementById('eventFeed');
+  const el=document.createElement('div');
+  el.className='event-msg';
+  el.textContent=msg;
+  feed.appendChild(el);
+  if(feed.children.length>5)feed.removeChild(feed.firstChild);
+  setTimeout(()=>{if(el.parentNode)el.remove();},4000);
+}
+
+function updateUI(){
+  document.getElementById('homeScore').textContent=homeScore;
+  document.getElementById('awayScore').textContent=awayScore;
+  const mins=String(Math.floor(matchTime/60)).padStart(2,'0');
+  const secs=String(Math.floor(matchTime%60)).padStart(2,'0');
+  document.getElementById('timer').textContent=`${mins}:${secs}`;
+  document.getElementById('halfLabel').textContent=
+    game.state===STATE.FULL_TIME?'Full Time':
+    halfNumber===1?'1st Half':'2nd Half';
+}
+
+function showResult(){
+  const rs=document.getElementById('resultScreen');
+  rs.classList.add('show');
+  document.getElementById('finalHome').textContent=homeScore;
+  document.getElementById('finalAway').textContent=awayScore;
+  document.getElementById('resultDetail').textContent='Fadil Vokrri Stadium, Prishtina';
+  const gl=document.getElementById('goalScorers');
+  gl.innerHTML=goalScorers.length?
+    goalScorers.map(g=>`⚽ ${g.name} (${g.minute}') — ${g.teamName}`).join('<br>'):
+    'No goals scored';
+}
+
+// ─── GAME CONTROL ───
+function startGame(){
+  document.getElementById('mainMenu').style.display='none';
+  document.getElementById('resultScreen').classList.remove('show');
+  document.getElementById('resultScreen').style.display='none';
+
+  homeScore=0;awayScore=0;
+  matchTime=0;matchMinute=0;
+  halfNumber=1;
+  goalScorers.length=0;
+  game.state=STATE.MATCH_IN_PROGRESS;
+  game.matchState=MATCH_STATE.FIRST_HALF;
+  game.kbCooldown=0;
+  document.getElementById('eventFeed').innerHTML='';
+
+  createTeams();
+  resetPositions();
+  setTimeout(()=>{
+    ball.inPlay=true;
+    addEvent('⚽ Kick Off!');
+  },1000);
+}
+
+function restartGame(){
+  document.getElementById('mainMenu').style.display='none';
+  document.getElementById('resultScreen').classList.remove('show');
+  document.getElementById('resultScreen').style.display='none';
+  startGame();
+}
+
+function pauseGame(){
+  if(game.state!==STATE.MATCH_IN_PROGRESS)return;
+  game.state=STATE.PAUSED;
+  isPaused=true;
+  document.getElementById('pauseOverlay').classList.add('show');
+}
+
+function resumeGame(){
+  game.state=STATE.MATCH_IN_PROGRESS;
+  isPaused=false;
+  document.getElementById('pauseOverlay').classList.remove('show');
+}
+
+// ─── RENDER ───
+function drawPitch(){
+  ctx.save();
+  // Grass
+  const grd=ctx.createLinearGradient(0,0,0,H);
+  grd.addColorStop(0,'#2d8a4e');
+  grd.addColorStop(0.5,'#359a56');
+  grd.addColorStop(1,'#2d8a4e');
+  ctx.fillStyle=grd;
+  ctx.fillRect(PITCH.left,PITCH.top,PITCH.width,PITCH.height);
+
+  // Grass stripes
+  for(let i=0;i<10;i++){
+    const y=PITCH.top+i*(PITCH.height/10);
+    ctx.fillStyle=i%2===0?'rgba(255,255,255,.03)':'rgba(0,0,0,.03)';
+    ctx.fillRect(PITCH.left,y,PITCH.width,PITCH.height/10);
+  }
+
+  ctx.strokeStyle='rgba(255,255,255,.5)';
+  ctx.lineWidth=2;
+
+  // Border
+  ctx.strokeRect(PITCH.left,PITCH.top,PITCH.width,PITCH.height);
+
+  // Center line
+  ctx.beginPath();
+  ctx.moveTo(PITCH.centerX,PITCH.top);
+  ctx.lineTo(PITCH.centerX,PITCH.bottom);
+  ctx.stroke();
+
+  // Center circle
+  ctx.beginPath();
+  ctx.arc(PITCH.centerX,PITCH.centerY,PITCH.centerCircleR,0,Math.PI*2);
+  ctx.stroke();
+
+  // Center dot
+  ctx.fillStyle='rgba(255,255,255,.5)';
+  ctx.beginPath();ctx.arc(PITCH.centerX,PITCH.centerY,3,0,Math.PI*2);ctx.fill();
+
+  // Penalty areas
+  const penY1=PITCH.top;
+  const penY2=PITCH.bottom-PITCH.penAreaH;
+  ctx.strokeRect(PITCH.centerX-PITCH.penAreaW/2,penY1,PITCH.penAreaW,PITCH.penAreaH);
+  ctx.strokeRect(PITCH.centerX-PITCH.penAreaW/2,penY2,PITCH.penAreaW,PITCH.penAreaH);
+
+  // Goal areas (6-yard boxes)
+  const gaY1=PITCH.top;
+  const gaY2=PITCH.bottom-PITCH.goalAreaH;
+  ctx.strokeRect(PITCH.centerX-PITCH.goalAreaW/2,gaY1,PITCH.goalAreaW,PITCH.goalAreaH);
+  ctx.strokeRect(PITCH.centerX-PITCH.goalAreaW/2,gaY2,PITCH.goalAreaW,PITCH.goalAreaH);
+
+  // Goals
+  ctx.strokeStyle='rgba(255,255,255,.8)';
+  ctx.lineWidth=3;
+  // Top goal
+  ctx.beginPath();
+  ctx.moveTo(PITCH.centerX-PITCH.goalWidth/2,PITCH.goalTop);
+  ctx.lineTo(PITCH.centerX-PITCH.goalWidth/2,PITCH.goalTop-PITCH.goalDepth);
+  ctx.lineTo(PITCH.centerX+PITCH.goalWidth/2,PITCH.goalTop-PITCH.goalDepth);
+  ctx.lineTo(PITCH.centerX+PITCH.goalWidth/2,PITCH.goalTop);
+  ctx.stroke();
+  // Bottom goal
+  ctx.beginPath();
+  ctx.moveTo(PITCH.centerX-PITCH.goalWidth/2,PITCH.goalBottom);
+  ctx.lineTo(PITCH.centerX-PITCH.goalWidth/2,PITCH.goalBottom+PITCH.goalDepth);
+  ctx.lineTo(PITCH.centerX+PITCH.goalWidth/2,PITCH.goalBottom+PITCH.goalDepth);
+  ctx.lineTo(PITCH.centerX+PITCH.goalWidth/2,PITCH.goalBottom);
+  ctx.stroke();
+
+  // Goal net effect (dots)
+  ctx.fillStyle='rgba(255,255,255,.1)';
+  for(let g=0;g<2;g++){
+    const gx=PITCH.centerX;
+    const gy=g===0?PITCH.goalTop-PITCH.goalDepth/2:PITCH.goalBottom+PITCH.goalDepth/2;
+    for(let i=-40;i<=40;i+=8){
+      for(let j=-4;j<=4;j+=8){
+        ctx.fillRect(gx+i-1,gy+j-1,2,2);
+      }
+    }
+  }
+
+  // Corner arcs
+  ctx.strokeStyle='rgba(255,255,255,.4)';
+  ctx.lineWidth=1;
+  const cr=12;
+  [[PITCH.left,PITCH.top],[PITCH.right,PITCH.top],[PITCH.left,PITCH.bottom],[PITCH.right,PITCH.bottom]].forEach(([cx,cy])=>{
+    ctx.beginPath();
+    ctx.arc(cx,cy,cr,0,Math.PI/2);
+    ctx.stroke();
+  });
+
+  // Penalty spots
+  ctx.fillStyle='rgba(255,255,255,.4)';
+  ctx.beginPath();ctx.arc(PITCH.centerX,PITCH.top+PITCH.penAreaH-44,3,0,Math.PI*2);ctx.fill();
+  ctx.beginPath();ctx.arc(PITCH.centerX,PITCH.bottom-PITCH.penAreaH+44,3,0,Math.PI*2);ctx.fill();
+
+  ctx.restore();
+}
+
+function draw(){
+  ctx.clearRect(0,0,W,H);
+
+  // Background
+  ctx.fillStyle='#0d0d1a';
+  ctx.fillRect(0,0,W,H);
+
+  drawPitch();
+
+  // Players
+  const allPlayers=[...homePlayers,...awayPlayers];
+  // Sort by Y so lower players draw on top
+  allPlayers.sort((a,b)=>a.y-b.y);
+  allPlayers.forEach(p=>{
+    p.update(1/60);
+    p.draw();
+  });
+
+  // Ball
+  ball.draw();
+
+  // Selected player indicator
+  if(controlledPlayer&&game.state===STATE.MATCH_IN_PROGRESS){
+    ctx.save();
+    ctx.strokeStyle='rgba(255,212,59,.6)';
+    ctx.lineWidth=2;
+    ctx.setLineDash([4,4]);
+    ctx.beginPath();
+    ctx.arc(controlledPlayer.x,controlledPlayer.y,controlledPlayer.radius+6,0,Math.PI*2);
+    ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.restore();
+  }
+
+  // Possession bar
+  if(game.state===STATE.MATCH_IN_PROGRESS||game.state===STATE.PAUSED){
+    ctx.save();
+    const totalTouches=homePlayers.filter(p=>p.hasBall).length+awayPlayers.filter(p=>p.hasBall).length;
+    const homePoss=totalTouches?homePlayers.filter(p=>p.hasBall).length/totalTouches:0.5;
+    const awayPoss=1-homePoss;
+    ctx.fillStyle='rgba(0,0,0,.5)';
+    ctx.fillRect(70,5,200,10);
+    ctx.fillStyle='#2563eb';
+    ctx.fillRect(70,5,200*homePoss,10);
+    ctx.fillStyle='#dc2626';
+    ctx.fillRect(70+200*homePoss,5,200*awayPoss,10);
+    ctx.fillStyle='rgba(255,255,255,.5)';
+    ctx.font='9px Arial';
+    ctx.textAlign='center';
+    ctx.fillText(`${Math.round(homePoss*100)}%`,170,13);
+    ctx.restore();
+  }
+
+  updateUI();
+}
+
+// ─── GAME LOOP ───
+function gameLoop(timestamp){
+  const dt=Math.min(1/60,0.05); // capped delta
+
+  if(game.state===STATE.MATCH_IN_PROGRESS){
+    handleInput(dt);
+    updateMatch(dt);
+
+    // Update AI
+    updateAI(homePlayers,'home',dt);
+    updateAI(awayPlayers,'away',dt);
+
+    // Update ball
+    ball.update(dt);
+
+    // Ball-carrier follows player
+    allPlayers=[...homePlayers,...awayPlayers];
+    allPlayers.forEach(p=>{
+      if(p.hasBall){
+        ball.x=p.x+(p.team==='home'?0:0);
+        ball.y=p.y+(p.team==='home'?-8:8);
+        ball.vx=p.vx*0.7;
+        ball.vy=p.vy*0.7;
+      }
+    });
+
+    checkGoals();
+  }
+
+  draw();
+  requestAnimationFrame(gameLoop);
+}
+
+// ─── START ───
+createTeams();
+gameLoop();
+</script>
+</body>
+</html>
